@@ -16,5 +16,8 @@
     "express": "^4.21.2",
     "nodemailer": "^10.0.15",
     "serverless-http": "^4.0.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
   }
 }
