@@ -40,12 +40,25 @@ const productionDatabaseMissing = isProduction && !process.env.TURSO_DATABASE_UR
 const OTP_EXPIRATION_SECONDS = 3 * 60;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const staticResponseCacheControl = 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800';
+const staticAssetCacheControl = 'public, max-age=604800, stale-while-revalidate=86400';
+const compiledPublicDirectory = path.join(__dirname, 'dist');
+const publicDirectory = fs.existsSync(path.join(compiledPublicDirectory, 'index.html'))
+  ? compiledPublicDirectory
+  : __dirname;
 
 function sendCachedFile(response, filePath, contentType) {
   response.setHeader('Cache-Control', staticResponseCacheControl);
   if (contentType) response.type(contentType);
   return response.sendFile(filePath);
 }
+
+app.use((request, response, next) => {
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 
 app.use(express.json({ limit: '10mb' }));
 app.use((request, response, next) => {
@@ -75,6 +88,8 @@ const databaseReady = database.batch([
   'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, phone TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS password_reset_challenges (id TEXT PRIMARY KEY, user_id INTEGER, identifier_hash TEXT NOT NULL, channel TEXT NOT NULL, destination TEXT NOT NULL, otp_hash TEXT NOT NULL, created_at INTEGER NOT NULL, last_sent_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, resend_count INTEGER NOT NULL DEFAULT 0, used_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS idx_password_reset_identifier ON password_reset_challenges (identifier_hash, created_at)',
+  'CREATE TABLE IF NOT EXISTS signup_verification_challenges (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, password_hash TEXT NOT NULL, otp_hash TEXT NOT NULL, created_at INTEGER NOT NULL, last_sent_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, resend_count INTEGER NOT NULL DEFAULT 0, used_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS idx_signup_verification_email ON signup_verification_challenges (email, created_at)',
   'CREATE TABLE IF NOT EXISTS password_reset_sessions (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'requested\', service TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
   'CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, product_description TEXT NOT NULL, spend TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
@@ -101,7 +116,10 @@ app.use(cookieSession({
 
 const rootStaticFiles = [
   'app.js',
+  'animations.js',
   'code.html',
+  'site.js',
+  'styles.css',
   'favicon.ico',
   'favicon.png',
   'apple-touch-icon.png',
@@ -115,15 +133,19 @@ const seoHead = require('./seo');
 
 function sendSeoHomepage(request, response, next) {
   response.setHeader('Cache-Control', staticResponseCacheControl);
-  fs.readFile(path.join(__dirname, 'code.html'), 'utf8', (error, html) => {
+  const homepagePath = path.join(publicDirectory, 'index.html');
+  fs.readFile(homepagePath, 'utf8', (error, html) => {
     if (error) return next(error);
-    response.type('html').send(html.replace('<head>', `<head>${seoHead}`));
+    const page = publicDirectory === __dirname ? html.replace('<head>', `<head>${seoHead}`) : html;
+    response.type('html').send(page);
   });
 }
 
 rootStaticFiles.forEach((fileName) => {
   app.get(`/${fileName}`, (request, response) => {
-    sendCachedFile(response, path.join(__dirname, fileName));
+    const compiledFile = path.join(publicDirectory, fileName);
+    const sourceFile = path.join(__dirname, fileName);
+    sendCachedFile(response, fs.existsSync(compiledFile) ? compiledFile : sourceFile);
   });
 });
 
@@ -132,9 +154,20 @@ app.use('/api', (request, response, next) => {
   next();
 });
 
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/assets', express.static(path.join(__dirname, 'assets'), {
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  setHeaders(response) {
+    response.setHeader('Cache-Control', staticAssetCacheControl);
+  }
+}));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use(express.static(__dirname));
+app.use(express.static(publicDirectory, {
+  setHeaders(response, filePath) {
+    if (['.css', '.js'].includes(path.extname(filePath).toLowerCase())) {
+      response.setHeader('Cache-Control', staticResponseCacheControl);
+    }
+  }
+}));
 app.get('/', sendSeoHomepage);
 app.get('/healthz', (request, response) => response.type('text/plain').send('ok'));
 
@@ -246,6 +279,25 @@ async function sendPasswordResetCode(channel, destination, otp) {
     throw new Error('SMS_DELIVERY_FAILED');
   }
   console.log(`Password reset SMS accepted by the provider for ${maskDestination(channel, destination)}.`);
+}
+
+async function sendSignupVerificationCode(email, otp) {
+  if (!transporter) throw new Error('EMAIL_NOT_CONFIGURED');
+  const delivery = await transporter.sendMail({
+    from: smtpFrom,
+    to: email,
+    subject: 'Verify your INKNOVIO TECH account',
+    text: [
+      'Your INKNOVIO TECH account verification code is:',
+      '',
+      otp,
+      '',
+      'This code expires in 3 minutes.',
+      'If you did not start creating an account, you can safely ignore this message.'
+    ].join('\n')
+  });
+  if (!delivery.accepted?.length) throw new Error('EMAIL_NOT_ACCEPTED');
+  console.log(`Signup verification email accepted by SMTP for ${maskDestination('email', email)}.`);
 }
 
 function genericResetResponse(response, challengeId, expiresAt) {
@@ -391,8 +443,7 @@ app.post('/api/auth/password-reset/reset', async (request, response) => {
   return response.json({ ok: true, message: 'Password updated successfully.' });
 });
 
-app.post('/api/auth/signup', async (request, response) => {
-  await databaseReady;
+app.post('/api/auth/signup/request-code', async (request, response) => {
   await userMigrationReady;
   const name = String(request.body?.name || '').trim();
   const email = String(request.body?.email || '').trim().toLowerCase();
@@ -403,27 +454,152 @@ app.post('/api/auth/signup', async (request, response) => {
   if (!emailPattern.test(email) || email.length > 254) return response.status(400).json({ error: 'Enter a valid email address.' });
   if (request.body?.phone && !phone) return response.status(400).json({ error: 'Enter a valid phone number in international format, such as +15551234567.' });
   if (!passwordPattern.test(password)) return response.status(400).json({ error: 'Password must be 8-72 characters with uppercase, lowercase, number, and symbol.' });
+  if (!transporter) return response.status(503).json({ error: 'Email verification is not configured. Please contact the site administrator.' });
 
+  const existingUser = await database.execute({ sql: 'SELECT id FROM users WHERE email = ?', args: [email] });
+  if (existingUser.rows.length) return response.status(409).json({ error: 'An account with that email already exists.' });
+  const now = Math.floor(Date.now() / 1000);
+  const recentChallenges = await database.execute({
+    sql: 'SELECT COUNT(*) AS count FROM signup_verification_challenges WHERE email = ? AND created_at > ?',
+    args: [email, now - 15 * 60]
+  });
+  if (Number(recentChallenges.rows[0]?.count || 0) >= 3) return response.status(429).json({ error: 'Too many verification requests. Please try again later.' });
+
+  const challengeId = crypto.randomBytes(24).toString('hex');
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = now + OTP_EXPIRATION_SECONDS;
+  try {
+    await database.batch([
+      { sql: 'DELETE FROM signup_verification_challenges WHERE created_at < ?', args: [now - 24 * 60 * 60] },
+      { sql: 'UPDATE signup_verification_challenges SET used_at = ? WHERE email = ? AND used_at IS NULL', args: [now, email] },
+      {
+        sql: 'INSERT INTO signup_verification_challenges (id, name, email, phone, password_hash, otp_hash, created_at, last_sent_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        args: [challengeId, name, email, phone || null, hashPassword(password), createOtpHash(otp), now, now, expiresAt]
+      }
+    ], 'write');
+  } catch (error) {
+    console.error('Signup verification challenge could not be saved:', error.code || error.message);
+    return response.status(500).json({ error: 'Unable to start account verification right now.' });
+  }
+
+  try {
+    await sendSignupVerificationCode(email, otp);
+  } catch (error) {
+    console.error('Signup verification email delivery failed:', error.code || error.message);
+    try {
+      await database.execute({
+        sql: 'UPDATE signup_verification_challenges SET used_at = ? WHERE id = ?',
+        args: [Math.floor(Date.now() / 1000), challengeId]
+      });
+    } catch (cleanupError) {
+      console.error('Undelivered signup challenge cleanup failed:', cleanupError.code || cleanupError.message);
+    }
+    return response.status(503).json({ error: 'The verification email could not be sent. Please check the SMTP configuration and try again.' });
+  }
+
+  request.session = { ...(request.session || {}), signupChallengeId: challengeId };
+  return response.json({
+    challengeId,
+    expiresAt: expiresAt * 1000,
+    message: `A verification code was sent to ${maskDestination('email', email)}.`
+  });
+});
+
+app.post('/api/auth/signup/resend', async (request, response) => {
+  await userMigrationReady;
+  const challengeId = String(request.body?.challengeId || '');
+  if (!challengeId || challengeId !== request.session?.signupChallengeId) return response.status(400).json({ error: 'Your signup verification session is invalid. Start again.' });
+
+  const challengeResult = await database.execute({ sql: 'SELECT * FROM signup_verification_challenges WHERE id = ?', args: [challengeId] });
+  const challenge = challengeResult.rows[0];
+  if (!challenge || challenge.used_at) return response.status(400).json({ error: 'Your signup verification session has expired. Start again.' });
+  const now = Math.floor(Date.now() / 1000);
+  if (Number(challenge.resend_count) >= 5 || now - Number(challenge.last_sent_at) < OTP_RESEND_COOLDOWN_SECONDS) {
+    return response.status(429).json({ error: 'Please wait before requesting another verification code.' });
+  }
+  if (!transporter) return response.status(503).json({ error: 'Email verification is not configured. Please contact the site administrator.' });
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const reservedResend = await database.execute({
+    sql: 'UPDATE signup_verification_challenges SET last_sent_at = ?, resend_count = resend_count + 1 WHERE id = ? AND used_at IS NULL',
+    args: [now, challengeId]
+  });
+  if (Number(reservedResend.rowsAffected) !== 1) return response.status(409).json({ error: 'Your signup verification session has expired. Start again.' });
+  try {
+    await sendSignupVerificationCode(challenge.email, otp);
+  } catch (error) {
+    console.error('Signup verification resend failed:', error.code || error.message);
+    return response.status(503).json({ error: 'The verification email could not be sent. Please try again later.' });
+  }
+  const expiresAt = now + OTP_EXPIRATION_SECONDS;
+  const updatedChallenge = await database.execute({
+    sql: 'UPDATE signup_verification_challenges SET otp_hash = ?, expires_at = ?, attempts = 0 WHERE id = ? AND used_at IS NULL',
+    args: [createOtpHash(otp), expiresAt, challengeId]
+  });
+  if (Number(updatedChallenge.rowsAffected) !== 1) return response.status(409).json({ error: 'Your signup verification session has expired. Start again.' });
+  return response.json({ expiresAt: expiresAt * 1000, message: `A new verification code was sent to ${maskDestination('email', challenge.email)}.` });
+});
+
+app.post('/api/auth/signup', async (request, response) => {
+  await userMigrationReady;
+  const challengeId = String(request.body?.challengeId || '');
+  const otp = String(request.body?.code || '').trim();
+  if (!challengeId || challengeId !== request.session?.signupChallengeId || !/^\d{6}$/.test(otp)) {
+    return response.status(400).json({ error: 'Enter the six-digit verification code sent to your email.' });
+  }
+
+  const challengeResult = await database.execute({ sql: 'SELECT * FROM signup_verification_challenges WHERE id = ?', args: [challengeId] });
+  const challenge = challengeResult.rows[0];
+  const now = Math.floor(Date.now() / 1000);
+  if (!challenge || challenge.used_at) return response.status(400).json({ error: 'This verification code is no longer valid. Start again.' });
+  if (now >= Number(challenge.expires_at)) return response.status(410).json({ error: 'This verification code has expired. Start again.' });
+  if (Number(challenge.attempts) >= 5) return response.status(429).json({ error: 'Too many incorrect attempts. Start account verification again.' });
+  if (!verifyOtpHash(otp, challenge.otp_hash)) {
+    await database.execute({ sql: 'UPDATE signup_verification_challenges SET attempts = attempts + 1 WHERE id = ?', args: [challengeId] });
+    return response.status(400).json({ error: 'That verification code is incorrect.' });
+  }
+
+  let transaction;
   let userId;
   try {
-    const result = await database.execute({
+    transaction = await database.transaction('write');
+    const claimedChallenge = await transaction.execute({
+      sql: 'UPDATE signup_verification_challenges SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ? AND attempts < 5',
+      args: [now, challengeId, now]
+    });
+    if (Number(claimedChallenge.rowsAffected) !== 1) {
+      await transaction.rollback();
+      return response.status(409).json({ error: 'This verification code is no longer valid. Start again.' });
+    }
+    const result = await transaction.execute({
       sql: 'INSERT INTO users (name, email, phone, password_hash) VALUES (?, ?, ?, ?)',
-      args: [name, email, phone || null, hashPassword(password)]
+      args: [challenge.name, challenge.email, challenge.phone || null, challenge.password_hash]
     });
     userId = Number(result.lastInsertRowid);
-    request.session = { userId, user: { id: userId, name, email } };
-    try {
-      await sendAuthNotification('SIGNUP', { name, email });
-    } catch (error) {
-      console.error('Signup notification failed:', error.code || error.message);
-    }
-    return response.status(201).json({ user: request.session.user });
+    await transaction.commit();
   } catch (error) {
-    if (userId) await database.execute({ sql: 'DELETE FROM users WHERE id = ?', args: [userId] });
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE' || error.message?.includes('UNIQUE')) return response.status(409).json({ error: 'An account with that email already exists.' });
-    console.error('Signup failed:', error);
+    if (transaction) {
+      try {
+        await transaction.rollback();
+      } catch (rollbackError) {
+        console.error('Signup verification transaction rollback failed:', rollbackError.code || rollbackError.message);
+      }
+    }
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE' || error.message?.includes('UNIQUE')) {
+      return response.status(409).json({ error: 'An account with that email already exists.' });
+    }
+    console.error('Verified signup account creation failed:', error.code || error.message);
     return response.status(500).json({ error: 'Unable to create your account right now.' });
   }
+
+  const user = { id: userId, name: challenge.name, email: challenge.email };
+  request.session = { userId, user };
+  try {
+    await sendAuthNotification('SIGNUP', user);
+  } catch (error) {
+    console.error('Signup notification failed:', error.code || error.message);
+  }
+  return response.status(201).json({ user });
 });
 
 app.post('/api/auth/login', async (request, response) => {
