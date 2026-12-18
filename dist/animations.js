@@ -7,24 +7,20 @@
   if (hero) {
     const heroIntro = gsap.timeline({ defaults: { ease: 'power3.out' } });
     heroIntro
-      .fromTo(hero.querySelector('.hero-title'), { autoAlpha: 0, y: 26 }, {
-        autoAlpha: 1,
+      .fromTo(hero.querySelector('.hero-title'), { y: 26 }, {
         y: 0,
         duration: 0.8
       })
-      .fromTo(hero.querySelector('.hero-description'), { autoAlpha: 0, y: 18 }, {
-        autoAlpha: 1,
+      .fromTo(hero.querySelector('.hero-description'), { y: 18 }, {
         y: 0,
         duration: 0.65
       }, '-=0.45')
-      .fromTo(hero.querySelectorAll('.hero-actions a'), { autoAlpha: 0, y: 14 }, {
-        autoAlpha: 1,
+      .fromTo(hero.querySelectorAll('.hero-actions a'), { y: 14 }, {
         y: 0,
         duration: 0.5,
         stagger: 0.12
       }, '-=0.35')
-      .fromTo(hero.querySelector('.hero-visual'), { autoAlpha: 0, y: 18, scale: 0.985 }, {
-        autoAlpha: 1,
+      .fromTo(hero.querySelector('.hero-visual'), { y: 18, scale: 0.985 }, {
         y: 0,
         scale: 1,
         duration: 0.8
@@ -45,8 +41,7 @@
 
     const heroTrust = hero.querySelector('[data-hero-trust]');
     if (ScrollTrigger && heroTrust) {
-      gsap.fromTo(heroTrust, { autoAlpha: 0, y: 12 }, {
-        autoAlpha: 1,
+      gsap.fromTo(heroTrust, { y: 12 }, {
         y: 0,
         duration: 0.65,
         ease: 'power2.out',

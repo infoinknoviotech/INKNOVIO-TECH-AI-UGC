@@ -8,13 +8,21 @@
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
   <link crossorigin="" href="https://cdnjs.cloudflare.com" rel="preconnect">
   <link crossorigin="" href="https://cdn.jsdelivr.net" rel="preconnect">
-  <link
+  <link rel="preload" as="style"
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap"
-    rel="stylesheet">
-  <link
+    onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" as="style"
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    onload="this.onload=null;this.rel='stylesheet'">
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    onload="this.onload=null;this.rel='stylesheet'">
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  </noscript>
   <script src="https://cdn.tailwindcss.com"></script>
   <script
     id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-container": "#00f0d0", "surface-container-high": "#262a33", "tertiary-fixed": "#71f8e4", "background": "#10131c", "secondary-container": "#41495a", "error": "#ffb4ab", "surface-container-highest": "#31353e", "on-secondary": "#293041", "on-surface-variant": "#b9cac4", "surface-container": "#1c1f28", "tertiary-fixed-dim": "#4fdbc8", "on-background": "#e0e2ee", "error-container": "#93000a", "on-primary": "#00382f", "secondary-fixed-dim": "#bfc6db", "surface-container-low": "#181b24", "on-error": "#690005", "on-primary-fixed": "#00201a", "on-tertiary-fixed": "#00201c", "inverse-surface": "#e0e2ee", "on-secondary-fixed": "#141c2b", "on-secondary-container": "#b1b8cd", "surface": "#10131c", "primary-fixed": "#30fddd", "surface-tint": "#00dfc1", "surface-container-lowest": "#0b0e16", "on-error-container": "#ffdad6", "inverse-primary": "#006b5c", "on-tertiary-container": "#00685d", "on-tertiary-fixed-variant": "#005048", "on-primary-container": "#00695a", "outline": "#84948f", "on-primary-fixed-variant": "#005145", "primary-fixed-dim": "#00dfc1", "inverse-on-surface": "#2d3039", "surface-variant": "#31353e", "secondary-fixed": "#dbe2f8", "outline-variant": "#3a4a46", "primary": "#beffee", "on-tertiary": "#003731", "tertiary-container": "#62ebd7", "tertiary": "#bdfff2", "secondary": "#bfc6db", "surface-dim": "#10131c", "on-secondary-fixed-variant": "#3f4758", "on-surface": "#e0e2ee", "surface-bright": "#363942" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-md": "1rem", "space-3xl": "4.5rem", "space-xxs": "0.25rem", "space-xl": "2rem", "gutter-mobile": "1rem", "space-lg": "1.5rem", "space-sm": "0.75rem", "space-xs": "0.5rem", "gutter-desktop": "1.5rem", "space-2xl": "3rem", "space-4xl": "6rem", "container-max": "1240px" }, "fontFamily": { "headline-lg": ["Space Grotesk"], "body-md": ["Plus Jakarta Sans"], "headline-sm": ["Space Grotesk"], "label-sm": ["Space Grotesk"], "display-hero": ["Space Grotesk"], "headline-md": ["Space Grotesk"], "body-lg": ["Plus Jakarta Sans"], "headline-lg-mobile": ["Space Grotesk"], "body-sm": ["Plus Jakarta Sans"], "display-hero-mobile": ["Space Grotesk"], "label-lg": ["Space Grotesk"] }, "fontSize": { "headline-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["15px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "0em", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.08em", "fontWeight": "600" }], "display-hero": ["56px", { "lineHeight": "64px", "letterSpacing": "-0.03em", "fontWeight": "700" }], "headline-md": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-lg": ["18px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "400" }], "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["13px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "display-hero-mobile": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.04em", "fontWeight": "600" }] } } } };</script>
@@ -58,7 +66,8 @@
       <!-- 1. HERO SECTION -->
       <section class="hero-section relative overflow-hidden pt-space-xl pb-space-3xl lg:pt-space-2xl lg:pb-space-4xl"
         id="home">
-        <video class="hero-background-video" data-hero-background autoplay muted loop playsinline preload="auto"
+        <video class="hero-background-video" data-hero-background muted loop playsinline preload="none"
+          poster="/assets/video-posters/gadgets-2.webp"
           aria-hidden="true" tabindex="-1">
           <source src="/assets/videos/gadgets/2.%20(2).mp4" type="video/mp4">
         </video>
@@ -1297,9 +1306,27 @@
     </div>
   </footer>
   <div class="cursor-glow" aria-hidden="true"></div>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-  <script src="/animations.js" defer></script>
+  <script>
+    (() => {
+      const loadScript = (src) => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+      const loadAnimations = () => {
+        loadScript('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js')
+          .then(() => loadScript('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js'))
+          .then(() => loadScript('/animations.js'))
+          .catch(() => {});
+      };
+      window.addEventListener('load', () => {
+        if ('requestIdleCallback' in window) window.requestIdleCallback(loadAnimations, { timeout: 2000 });
+        else window.setTimeout(loadAnimations, 1200);
+      }, { once: true });
+    })();
+  </script>
   <script src="site.js" defer></script>
   <script src="app.js" defer></script>
 </body>

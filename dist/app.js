@@ -44,7 +44,13 @@
     const currentScrollY = window.scrollY;
     const mobileMenuOpen = document.getElementById('mobile-menu-toggle')?.getAttribute('aria-expanded') === 'true';
     const modalOpen = document.body.classList.contains('modal-open');
+    const videoPlaying = document.body.classList.contains('video-playing');
     const scrollDelta = currentScrollY - lastNavbarScrollY;
+    if (videoPlaying && !mobileMenuOpen) {
+      siteHeader.classList.add('navbar-hidden');
+      lastNavbarScrollY = currentScrollY;
+      return;
+    }
     if (currentScrollY <= 80 || mobileMenuOpen || modalOpen) {
       siteHeader.classList.remove('navbar-hidden');
       lastNavbarScrollY = currentScrollY;
@@ -101,13 +107,15 @@
 
       const mobileMenu = document.createElement('div');
       mobileMenu.id = 'mobile-site-menu';
-      mobileMenu.className = 'mobile-site-menu hidden xl:hidden';
-      ['home', 'services', 'work', 'packages', 'facts', 'contact'].forEach((path) => {
+      mobileMenu.className = 'mobile-site-menu xl:hidden';
+      mobileMenu.setAttribute('aria-hidden', 'true');
+      ['home', 'services', 'work', 'packages', 'facts', 'contact'].forEach((path, index) => {
         const source = headerInner.querySelector(`a[data-path="${path}"]`);
         if (!source) return;
         const link = source.cloneNode(true);
         link.classList.remove('hidden', 'sm:inline-flex');
         link.className += ' mobile-site-menu-link';
+        link.style.setProperty('--menu-index', index);
         link.addEventListener('click', (event) => {
           const target = document.getElementById(link.getAttribute('href').slice(1));
           if (!target) return;
@@ -131,13 +139,15 @@
       headerInner.parentElement.append(mobileMenu);
 
       const closeMobileMenu = () => {
-        mobileMenu.classList.add('hidden');
+        mobileMenu.classList.remove('is-open');
+        mobileMenu.setAttribute('aria-hidden', 'true');
         mobileMenuToggle.setAttribute('aria-expanded', 'false');
         mobileMenuToggle.setAttribute('aria-label', 'Open navigation menu');
         mobileMenuToggle.querySelector('.material-symbols-outlined').textContent = 'menu';
       };
       mobileMenuToggle.addEventListener('click', () => {
-        const isOpen = mobileMenu.classList.toggle('hidden') === false;
+        const isOpen = mobileMenu.classList.toggle('is-open');
+        mobileMenu.setAttribute('aria-hidden', String(!isOpen));
         mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
         mobileMenuToggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
         mobileMenuToggle.querySelector('.material-symbols-outlined').textContent = isOpen ? 'close' : 'menu';
@@ -151,6 +161,9 @@
     const responsiveStyles = document.createElement('style');
     responsiveStyles.textContent = '.mobile-menu-toggle{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;border:1px solid rgba(132,148,143,.45);border-radius:.75rem;background:rgba(28,31,40,.8);color:#e0e2ee;touch-action:manipulation}.mobile-menu-toggle:hover{border-color:#00f0d0;color:#00f0d0}.mobile-site-menu{position:absolute;top:100%;left:0;right:0;z-index:1;display:grid;gap:.25rem;padding:.75rem 1rem 1rem;border-top:1px solid rgba(132,148,143,.2);background:rgba(16,19,28,.98);box-shadow:0 18px 30px rgba(0,0,0,.28)}.mobile-site-menu.hidden{display:none}.mobile-site-menu-link{display:block;padding:.75rem 1rem;border-radius:.5rem;color:#b9cac4;font-size:.95rem}.mobile-site-menu-link:hover,.mobile-site-menu-link:focus{background:#262a33;color:#00f0d0}.mobile-auth-links{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.5rem;padding-top:.75rem;border-top:1px solid rgba(132,148,143,.2)}.mobile-auth-link{display:block!important;margin:0;text-align:center}.mobile-auth-link[data-path="login"]{background:#262a33;color:#e0e2ee}.mobile-auth-link[data-path="sign-up"]{background:#00f0d0;color:#00382f;font-weight:700}.account-section-top{margin-top:68px;padding-top:1rem;padding-bottom:1rem}.account-section-top .account-hero{margin-bottom:1rem;padding:1.25rem;background:rgba(28,31,40,.82);border:1px solid rgba(0,240,208,.18);border-radius:1rem;box-shadow:0 14px 36px rgba(0,0,0,.2)}.account-section-top .account-welcome{font-size:clamp(1.5rem,4vw,2.6rem);line-height:1.1}.account-section-top .account-email{margin-top:.5rem;font-size:.95rem;color:#b9cac4}.account-section-top .account-intro{margin-top:.5rem;font-size:.9rem;line-height:1.5}.account-section-top .account-record{padding:1rem}@media(min-width:768px){.account-section-top{margin-top:72px}}@media(min-width:1024px){.account-section-top{margin-top:84px}}@media(min-width:1280px){header>div>div:first-child{grid-column:1;grid-row:1;justify-self:start}header>div>nav{grid-column:2;grid-row:1;justify-self:center}header>div>div:nth-of-type(2){grid-column:3;grid-row:1;justify-self:end;width:auto}.mobile-menu-toggle{display:none!important}.mobile-site-menu{display:none!important}}@media(max-width:639px){.brand-logo-header{width:160px;height:60px}.mobile-menu-toggle{margin-left:auto}header > div > div:last-child{display:none}}@media(max-width:359px){.brand-logo-header{width:140px;height:54px}}@media(min-width:640px) and (max-width:1279px){.mobile-site-menu{left:1rem;right:1rem;border:1px solid rgba(132,148,143,.2);border-radius:.75rem}}html{overflow-x:hidden;overflow-y:auto}body{overflow-x:visible;overflow-y:visible}';
     document.head.append(responsiveStyles);
+    const menuAnimationStyles = document.createElement('style');
+    menuAnimationStyles.textContent = '.mobile-site-menu{opacity:0;visibility:hidden;transform:translateY(-.75rem) scale(.98);transform-origin:top;pointer-events:none;transition:opacity .2s ease,transform .2s ease,visibility .2s ease}.mobile-site-menu.is-open{opacity:1;visibility:visible;transform:translateY(0) scale(1);pointer-events:auto}.mobile-site-menu-link{opacity:0;transform:translateY(-.35rem);transition:opacity .2s ease,transform .2s ease;transition-delay:calc(var(--menu-index, 0) * 35ms)}.mobile-site-menu.is-open .mobile-site-menu-link{opacity:1;transform:translateY(0)}';
+    document.head.append(menuAnimationStyles);
     const trustStyles = document.createElement('style');
     trustStyles.textContent = '.trust-strip{position:relative;isolation:isolate;border-top:1px solid rgba(0,240,208,.08);border-bottom:1px solid rgba(0,240,208,.08);background:linear-gradient(90deg,rgba(11,14,22,.98),rgba(24,27,36,.98),rgba(11,14,22,.98));box-shadow:0 10px 32px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.025)}.trust-strip::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 28% 50%,rgba(0,240,208,.1),transparent 34%),radial-gradient(ellipse at 76% 50%,rgba(98,235,215,.07),transparent 38%);pointer-events:none}.trust-strip > div{position:relative}.trust-strip > div::after{content:"";position:absolute;left:12%;right:12%;bottom:-1.5rem;height:3rem;background:rgba(0,240,208,.08);filter:blur(24px);opacity:.65;pointer-events:none}.trust-strip [class*="opacity-80"]{opacity:.95}';
     document.head.append(trustStyles);
@@ -262,6 +275,16 @@
   const videoModalPlayer = document.getElementById('video-modal-player');
   const videoModalSource = document.getElementById('video-modal-source');
   const closeVideoModal = document.getElementById('close-video-modal');
+
+  const updateVideoNavbarVisibility = (isPlaying) => {
+    document.body.classList.toggle('video-playing', isPlaying);
+    if (!siteHeader) return;
+    siteHeader.classList.toggle('navbar-hidden', isPlaying);
+    if (isPlaying) lastNavbarScrollY = window.scrollY;
+  };
+  videoModalPlayer?.addEventListener('play', () => updateVideoNavbarVisibility(true));
+  videoModalPlayer?.addEventListener('pause', () => updateVideoNavbarVisibility(false));
+  videoModalPlayer?.addEventListener('ended', () => updateVideoNavbarVisibility(false));
   const portfolioPreviewTimers = new WeakMap();
   document.querySelectorAll('video:not(#video-modal-player)').forEach((video) => {
     const portfolioCard = video.closest('[data-video-container^="portfolio-"]');
@@ -272,9 +295,9 @@
     } else if (video === heroBackgroundVideo) {
       video.muted = true;
       video.defaultMuted = true;
-      video.autoplay = true;
+      video.autoplay = false;
       video.loop = true;
-      video.preload = 'auto';
+      video.preload = 'none';
     } else if (video === heroVideo) {
       video.muted = true;
       video.defaultMuted = true;
@@ -287,10 +310,15 @@
     }
   });
   let heroIsVisible = true;
+  let heroBackgroundPlaybackTimer = 0;
   function playHeroBackground() {
-    heroBackgroundVideo?.play().catch((error) => {
-      if (error.name !== 'AbortError') console.warn('Could not autoplay the hero background video.', error);
-    });
+    if (!heroBackgroundVideo || heroBackgroundPlaybackTimer || !heroBackgroundVideo.paused) return;
+    heroBackgroundPlaybackTimer = window.setTimeout(() => {
+      heroBackgroundPlaybackTimer = 0;
+      heroBackgroundVideo.play().catch((error) => {
+        if (error.name !== 'AbortError') console.warn('Could not autoplay the hero background video.', error);
+      });
+    }, 1200);
   }
   playHeroBackground();
   let heroVideoIndex = 0;
@@ -321,6 +349,10 @@
   function updateHeroPlayback() {
     const shouldPlay = heroIsVisible && !document.hidden;
     if (!shouldPlay) {
+      if (heroBackgroundPlaybackTimer) {
+        window.clearTimeout(heroBackgroundPlaybackTimer);
+        heroBackgroundPlaybackTimer = 0;
+      }
       heroBackgroundVideo?.pause();
       heroVideo?.pause();
       return;
@@ -419,6 +451,7 @@
       videoLightbox.setAttribute('aria-hidden', 'true');
     }
     document.body.classList.remove('video-modal-open');
+    updateVideoNavbarVisibility(false);
     releaseModalScrollLock();
     updateHeroPlayback();
   }

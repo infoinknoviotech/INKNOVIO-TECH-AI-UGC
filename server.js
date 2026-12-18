@@ -41,6 +41,10 @@ const OTP_EXPIRATION_SECONDS = 3 * 60;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const staticResponseCacheControl = 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800';
 const staticAssetCacheControl = 'public, max-age=604800, stale-while-revalidate=86400';
+const compiledPublicDirectory = path.join(__dirname, 'dist');
+const publicDirectory = fs.existsSync(path.join(compiledPublicDirectory, 'index.html'))
+  ? compiledPublicDirectory
+  : __dirname;
 
 function sendCachedFile(response, filePath, contentType) {
   response.setHeader('Cache-Control', staticResponseCacheControl);
@@ -112,7 +116,10 @@ app.use(cookieSession({
 
 const rootStaticFiles = [
   'app.js',
+  'animations.js',
   'code.html',
+  'site.js',
+  'styles.css',
   'favicon.ico',
   'favicon.png',
   'apple-touch-icon.png',
@@ -126,15 +133,19 @@ const seoHead = require('./seo');
 
 function sendSeoHomepage(request, response, next) {
   response.setHeader('Cache-Control', staticResponseCacheControl);
-  fs.readFile(path.join(__dirname, 'code.html'), 'utf8', (error, html) => {
+  const homepagePath = path.join(publicDirectory, 'index.html');
+  fs.readFile(homepagePath, 'utf8', (error, html) => {
     if (error) return next(error);
-    response.type('html').send(html.replace('<head>', `<head>${seoHead}`));
+    const page = publicDirectory === __dirname ? html.replace('<head>', `<head>${seoHead}`) : html;
+    response.type('html').send(page);
   });
 }
 
 rootStaticFiles.forEach((fileName) => {
   app.get(`/${fileName}`, (request, response) => {
-    sendCachedFile(response, path.join(__dirname, fileName));
+    const compiledFile = path.join(publicDirectory, fileName);
+    const sourceFile = path.join(__dirname, fileName);
+    sendCachedFile(response, fs.existsSync(compiledFile) ? compiledFile : sourceFile);
   });
 });
 
@@ -150,7 +161,7 @@ app.use('/assets', express.static(path.join(__dirname, 'assets'), {
   }
 }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use(express.static(__dirname, {
+app.use(express.static(publicDirectory, {
   setHeaders(response, filePath) {
     if (['.css', '.js'].includes(path.extname(filePath).toLowerCase())) {
       response.setHeader('Cache-Control', staticResponseCacheControl);
