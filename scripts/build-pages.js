@@ -7,6 +7,11 @@ const seoHead = require('../seo');
 
 const projectRoot = path.resolve(__dirname, '..');
 const outputDirectory = path.join(projectRoot, 'dist');
+const tailwindCli = path.join(
+  path.dirname(require.resolve('tailwindcss/package.json')),
+  'lib',
+  'cli.js'
+);
 const publicFiles = [
   'app.js',
   'animations.js',
@@ -49,7 +54,7 @@ const temporaryTailwindConfig = path.join(os.tmpdir(), `inknovio-tailwind-${proc
 fs.writeFileSync(temporaryTailwindConfig, `module.exports = ${JSON.stringify(tailwindConfig)};`);
 try {
   execFileSync(process.execPath, [
-    path.join(projectRoot, 'node_modules', 'tailwindcss', 'lib', 'cli.js'),
+    tailwindCli,
     '--config',
     temporaryTailwindConfig,
     '--input',
