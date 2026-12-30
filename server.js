@@ -30,6 +30,7 @@ const smtpHost = process.env.SMTP_HOST?.trim();
 const smtpPort = Number(process.env.SMTP_PORT || 587);
 const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === 465;
 const smtpFrom = process.env.SMTP_FROM?.trim() || smtpUser;
+const smtpSender = smtpFrom ? { name: 'INKNOVIO TECH', address: smtpFrom } : undefined;
 const smtpPassFormatValid = /^[a-zA-Z0-9]{16}$/.test(smtpPass || '');
 const authNotificationRecipient = (process.env.AUTH_NOTIFICATION_RECIPIENT || process.env.LEAD_RECIPIENT || smtpUser || '').trim();
 const isProduction = process.env.NODE_ENV === 'production' || isServerlessRuntime;
@@ -246,8 +247,9 @@ async function sendPasswordResetCode(channel, destination, otp) {
   if (channel === 'email') {
     if (!transporter) throw new Error('EMAIL_NOT_CONFIGURED');
     const delivery = await transporter.sendMail({
-      from: smtpFrom,
+      from: smtpSender,
       to: destination,
+      replyTo: smtpFrom,
       subject: 'Your INKNOVIO TECH verification code',
       text: [
         'Your INKNOVIO TECH password reset verification code is:',
@@ -256,7 +258,14 @@ async function sendPasswordResetCode(channel, destination, otp) {
         '',
         'This code expires in 3 minutes.',
         'If you did not request a password reset, you can safely ignore this message.'
-      ].join('\n')
+      ].join('\n'),
+      html: [
+        '<p>Your INKNOVIO TECH password reset verification code is:</p>',
+        `<p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:20px 0">${otp}</p>`,
+        '<p>This code expires in 3 minutes.</p>',
+        '<p>If you did not request a password reset, you can safely ignore this message.</p>'
+      ].join(''),
+      headers: { 'X-Auto-Response-Suppress': 'All' }
     });
     if (!delivery.accepted?.length) throw new Error('EMAIL_NOT_ACCEPTED');
     console.log(`Password reset email accepted by SMTP for ${maskDestination(channel, destination)}.`);
@@ -284,8 +293,9 @@ async function sendPasswordResetCode(channel, destination, otp) {
 async function sendSignupVerificationCode(email, otp) {
   if (!transporter) throw new Error('EMAIL_NOT_CONFIGURED');
   const delivery = await transporter.sendMail({
-    from: smtpFrom,
+    from: smtpSender,
     to: email,
+    replyTo: smtpFrom,
     subject: 'Verify your INKNOVIO TECH account',
     text: [
       'Your INKNOVIO TECH account verification code is:',
@@ -294,7 +304,14 @@ async function sendSignupVerificationCode(email, otp) {
       '',
       'This code expires in 3 minutes.',
       'If you did not start creating an account, you can safely ignore this message.'
-    ].join('\n')
+    ].join('\n'),
+    html: [
+      '<p>Your INKNOVIO TECH account verification code is:</p>',
+      `<p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:20px 0">${otp}</p>`,
+      '<p>This code expires in 3 minutes.</p>',
+      '<p>If you did not start creating an account, you can safely ignore this message.</p>'
+    ].join(''),
+    headers: { 'X-Auto-Response-Suppress': 'All' }
   });
   if (!delivery.accepted?.length) throw new Error('EMAIL_NOT_ACCEPTED');
   console.log(`Signup verification email accepted by SMTP for ${maskDestination('email', email)}.`);
