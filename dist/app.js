@@ -209,18 +209,6 @@
     window.addEventListener('resize', scheduleActiveNavigationUpdate);
     window.addEventListener('hashchange', scheduleActiveNavigationUpdate);
   }
-  const clickSound = new Audio('assets/sounds/clickEffect.mp3');
-  clickSound.preload = 'auto';
-  clickSound.volume = 0.35;
-  document.addEventListener('click', (event) => {
-    if (!event.isTrusted || !(event.target instanceof Element)) return;
-    const control = event.target.closest('button, a[href], [role="button"], input[type="button"], input[type="submit"]');
-    if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
-    clickSound.currentTime = 0;
-    clickSound.play().catch((error) => {
-      if (error.name !== 'AbortError') console.warn('Could not play the UI click sound.', error);
-    });
-  }, true);
   if (nicheStructure) {
     const nicheSubcategoryStyles = document.createElement('style');
     nicheSubcategoryStyles.textContent = '#niche-subcategories{width:100%;min-width:0;max-width:100%}.niche-subcategory-viewport{width:100%;overflow-x:auto;overflow-y:hidden;padding:.25rem 0 .5rem}.niche-subcategory-tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,1fr) minmax(0,1fr) minmax(32px,1fr) minmax(0,1fr);align-items:center;width:100%;max-width:900px;margin:0 auto}.niche-subcategory-item{display:flex;align-items:center;min-width:0}.niche-subcategory-item .subcategory-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;padding:.5rem .75rem;font-size:.875rem;line-height:1.25rem}.niche-subcategory-item .subcategory-tab::before{content:"";width:6px;height:6px;flex:0 0 auto;margin-right:.5rem;border:1px solid currentColor;border-radius:9999px;opacity:.8;transition:background-color .25s ease,box-shadow .25s ease}.niche-subcategory-item .subcategory-tab[aria-selected="true"]::before{background:#00f0d0;box-shadow:0 0 10px rgba(0,240,208,.55)}.niche-subcategory-connector{height:1px;width:100%;background:linear-gradient(90deg,rgba(0,240,208,.45),rgba(132,148,143,.35),rgba(0,240,208,.45));opacity:.7;transition:opacity .25s ease}.niche-subcategory-viewport::-webkit-scrollbar{display:none}@media (max-width:640px){.niche-subcategory-tabs{min-width:560px;margin:0}.niche-subcategory-item .subcategory-tab{padding-inline:.5rem;font-size:.8125rem}.niche-subcategory-connector{min-width:24px}}';
